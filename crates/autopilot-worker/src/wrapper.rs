@@ -5,9 +5,9 @@ use std::borrow::Cow;
 use async_trait::async_trait;
 use autopilot_client::AutopilotToolResult;
 use durable_tools::{
-    CreateEventGatewayRequest, EventPayload, EventPayloadToolResult, SimpleTool, SimpleToolContext,
-    TaskTool, TensorZeroClient, ToolAppState, ToolContext, ToolFailure, ToolMetadata, ToolOutcome,
-    ToolResult as DurableToolResult, ToolResultExt,
+    CreateEventGatewayRequest, EventPayload, EventPayloadToolResult, NonControlToolError,
+    SimpleTool, SimpleToolContext, TaskTool, TensorZeroClient, ToolAppState, ToolContext, ToolError,
+    ToolFailure, ToolMetadata, ToolOutcome, ToolResult as DurableToolResult, ToolResultExt,
 };
 use schemars::Schema;
 use serde::{Deserialize, Serialize};
@@ -110,6 +110,7 @@ where
     ) -> DurableToolResult<Self::Output> {
         let session_id = side_info.session_id;
         let tool_call_event_id = side_info.tool_call_event_id;
+        let skip_publish = side_info.skip_publish;
         // Execute the underlying tool
         let result = self
             .inner
@@ -119,31 +120,45 @@ where
 
         // Prepare the outcome for the autopilot API
         let tool_name = self.inner.name().to_string();
-        let (outcome, output_value) = match result {
+        match result {
             Ok(output) => {
                 let value = serde_json::to_value(&output)?;
-                let outcome = ToolOutcome::Success(AutopilotToolResult::typed(value.clone()));
-                (outcome, value)
+
+                if !skip_publish {
+                    let outcome = ToolOutcome::Success(AutopilotToolResult::typed(value.clone()));
+                    let publish_params = PublishResultParams {
+                        session_id,
+                        tool_call_event_id,
+                        tool_name,
+                        outcome,
+                    };
+                    ctx.step("publish_result", publish_params, publish_result_step)
+                        .await?;
+                }
+
+                Ok(value)
             }
             Err(e) => {
-                let outcome = ToolOutcome::Failure {
-                    error: ToolFailure::Tool { error: e },
-                };
-                (outcome, serde_json::Value::Null)
+                if skip_publish {
+                    // Propagate error so durable marks the task as failed
+                    Err(ToolError::NonControl(e))
+                } else {
+                    let outcome = ToolOutcome::Failure {
+                        error: ToolFailure::Tool { error: e },
+                    };
+                    let publish_params = PublishResultParams {
+                        session_id,
+                        tool_call_event_id,
+                        tool_name,
+                        outcome,
+                    };
+                    ctx.step("publish_result", publish_params, publish_result_step)
+                        .await?;
+                    // Error was published to autopilot API; return success to durable
+                    Ok(serde_json::Value::Null)
+                }
             }
-        };
-
-        // Publish result to autopilot API (checkpointed)
-        let publish_params = PublishResultParams {
-            session_id,
-            tool_call_event_id,
-            tool_name,
-            outcome,
-        };
-        ctx.step("publish_result", publish_params, publish_result_step)
-            .await?;
-
-        Ok(output_value)
+        }
     }
 }
 
@@ -266,6 +281,7 @@ impl<T: SimpleTool<SideInfo = AutopilotSideInfo>> TaskTool for ClientSimpleToolW
         let tool_name = self.inner.name().to_string();
         let tool_call_event_id = side_info.tool_call_event_id;
         let session_id = side_info.session_id;
+        let skip_publish = side_info.skip_publish;
 
         // Execute the underlying simple tool within a checkpointed step.
         // The step returns Ok(Result<output, ToolFailure>) so tool errors are
@@ -283,30 +299,48 @@ impl<T: SimpleTool<SideInfo = AutopilotSideInfo>> TaskTool for ClientSimpleToolW
             )
             .await?;
 
-        // Prepare the outcome for the autopilot API
-        let (outcome, output_value) = match step_result {
+        match step_result {
             Ok(output) => {
                 let value = serde_json::to_value(&output)?;
-                let outcome = ToolOutcome::Success(AutopilotToolResult::typed(value.clone()));
-                (outcome, value)
-            }
-            Err(error) => {
-                let outcome = ToolOutcome::Failure { error };
-                (outcome, serde_json::Value::Null)
-            }
-        };
 
-        // Publish result to autopilot API (checkpointed)
-        let publish_params = PublishResultParams {
-            session_id,
-            tool_call_event_id,
-            tool_name,
-            outcome,
-        };
-        ctx.step("publish_result", publish_params, publish_result_step)
-            .await?;
+                if !skip_publish {
+                    let outcome = ToolOutcome::Success(AutopilotToolResult::typed(value.clone()));
+                    let publish_params = PublishResultParams {
+                        session_id,
+                        tool_call_event_id,
+                        tool_name,
+                        outcome,
+                    };
+                    ctx.step("publish_result", publish_params, publish_result_step)
+                        .await?;
+                }
 
-        Ok(output_value)
+                Ok(value)
+            }
+            Err(failure) => {
+                if skip_publish {
+                    // Propagate error so durable marks the task as failed
+                    match failure {
+                        ToolFailure::Tool { error } => Err(ToolError::NonControl(error)),
+                        other => Err(ToolError::NonControl(NonControlToolError::Internal {
+                            message: format!("{other:?}"),
+                        })),
+                    }
+                } else {
+                    let outcome = ToolOutcome::Failure { error: failure };
+                    let publish_params = PublishResultParams {
+                        session_id,
+                        tool_call_event_id,
+                        tool_name,
+                        outcome,
+                    };
+                    ctx.step("publish_result", publish_params, publish_result_step)
+                        .await?;
+                    // Error was published to autopilot API; return success to durable
+                    Ok(serde_json::Value::Null)
+                }
+            }
+        }
     }
 }
 
