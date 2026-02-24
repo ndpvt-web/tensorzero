@@ -5,9 +5,9 @@ use std::borrow::Cow;
 use async_trait::async_trait;
 use autopilot_client::AutopilotToolResult;
 use durable_tools::{
-    CreateEventGatewayRequest, EventPayload, EventPayloadToolResult, SimpleTool, SimpleToolContext,
-    TaskTool, TensorZeroClient, ToolAppState, ToolContext, ToolFailure, ToolMetadata, ToolOutcome,
-    ToolResult as DurableToolResult, ToolResultExt,
+    CreateEventGatewayRequest, EventPayload, EventPayloadToolResult, NonControlToolError,
+    SimpleTool, SimpleToolContext, TaskTool, TensorZeroClient, ToolAppState, ToolContext, ToolError,
+    ToolFailure, ToolMetadata, ToolOutcome, ToolResult as DurableToolResult, ToolResultExt,
 };
 use schemars::Schema;
 use serde::{Deserialize, Serialize};
