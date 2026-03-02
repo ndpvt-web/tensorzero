@@ -18,11 +18,13 @@ use crate::error::{Error, ErrorDetails};
 use crate::utils::gateway::{AppState, AppStateData, StructuredJson};
 
 /// Response containing a config snapshot.
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[derive(Debug, Serialize, Deserialize)]
 pub struct GetConfigResponse {
     /// The config as a JSON value.
     /// Important: This should not be a strongly typed UninitializedConfig.
     /// Nothing outside of the gateway should attempt to deserialize it into UninitializedConfig.
+    #[cfg_attr(feature = "openapi", schema(value_type = Object))]
     pub config: Value,
     /// The hash identifying this config version.
     pub hash: String,
@@ -91,9 +93,11 @@ pub async fn get_config_by_hash_handler(
 }
 
 /// Request body for writing a config snapshot.
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[derive(Debug, Deserialize, Serialize)]
 pub struct WriteConfigRequest {
     /// The config to write.
+    #[cfg_attr(feature = "openapi", schema(value_type = Object))]
     pub config: UninitializedConfig,
     /// Templates that should be stored with the config.
     #[serde(default)]
@@ -106,6 +110,7 @@ pub struct WriteConfigRequest {
 
 /// Response from writing a config snapshot.
 #[cfg_attr(feature = "ts-bindings", derive(ts_rs::TS))]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[derive(Debug, Deserialize, Serialize)]
 #[cfg_attr(feature = "ts-bindings", ts(export))]
 pub struct WriteConfigResponse {
