@@ -33,7 +33,7 @@ pub struct ExtraBodyReplacement {
 #[serde(rename_all = "snake_case")]
 pub enum ExtraBodyReplacementKind {
     #[schemars(title = "ExtraBodyReplacementKindValue")]
-    #[cfg_attr(feature = "openapi", schema(value_type = Object))]
+    #[cfg_attr(feature = "openapi", schema(title = "ExtraBodyReplacementKindValue", value_type = Object))]
     Value(Value),
     // We only allow `"delete": true` to be set - deserializing `"delete": false` will error
     #[serde(
