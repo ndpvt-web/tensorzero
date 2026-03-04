@@ -74,7 +74,6 @@ type EvaluationData = {
 };
 
 async function fetchEvaluationData(
-  evaluation_name: string,
   function_name: string,
   function_type: "chat" | "json",
   selected_evaluation_run_ids_array: string[],
@@ -103,18 +102,12 @@ async function fetchEvaluationData(
   // In this case, we poll for the evaluation results until the feedback is found.
   const resultsPromise: Promise<EvaluationResultRow[]> = newFeedbackId
     ? pollForEvaluationResults(
-        evaluation_name,
         selected_evaluation_run_ids_array,
         newFeedbackId,
         limit,
         offset,
       )
-    : getEvaluationResults(
-        evaluation_name,
-        selected_evaluation_run_ids_array,
-        limit,
-        offset,
-      );
+    : getEvaluationResults(selected_evaluation_run_ids_array, limit, offset);
 
   const statisticsPromise = tensorZeroClient
     .getEvaluationStatistics(
@@ -260,7 +253,6 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     function_type,
     metricsConfig,
     evaluationData: fetchEvaluationData(
-      params.evaluation_name,
       function_name,
       function_type,
       selected_evaluation_run_ids_array,
