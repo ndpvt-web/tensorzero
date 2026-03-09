@@ -197,7 +197,7 @@ async fn execute_gepa(
     let evaluator_configs = &setup.evaluator_configs;
 
     tracing::info!(
-        "Starting GEPA optimization for function '{}' with {} train and {} val datapoints",
+        "Starting GEPA optimization for function `{}` with {} train and {} val datapoints",
         setup.gepa_config.function_name,
         setup.train_datapoint_ids.len(),
         setup.val_datapoint_ids.len()
@@ -291,7 +291,7 @@ async fn execute_gepa(
         };
 
         tracing::info!(
-            "GEPA iteration {iteration}: selected parent variant '{}'",
+            "GEPA iteration {iteration}: selected parent variant `{}`",
             parent.name
         );
 
@@ -308,7 +308,7 @@ async fn execute_gepa(
 
         // ── Step: evaluate parent + analyze + mutate ─────────────
         tracing::info!(
-            "GEPA iteration {iteration}: eval+analyze+mutate for parent '{}' on minibatch ({batch_size} datapoints)",
+            "GEPA iteration {iteration}: eval+analyze+mutate for parent `{}` on minibatch ({batch_size} datapoints)",
             parent.name
         );
 
@@ -339,7 +339,7 @@ async fn execute_gepa(
         let parent_eval = result.parent_eval;
 
         tracing::debug!(
-            "GEPA iteration {iteration}: parent '{}' minibatch evaluation stats: {:#?}",
+            "GEPA iteration {iteration}: parent `{}` minibatch evaluation stats: {:#?}",
             parent.name,
             parent_eval.stats
         );
@@ -350,13 +350,13 @@ async fn execute_gepa(
         };
 
         tracing::info!(
-            "GEPA iteration {iteration}: mutation complete, evaluating child variant '{}'",
+            "GEPA iteration {iteration}: mutation complete, evaluating child variant `{}`",
             mutation.child_name
         );
 
         // ── Step: evaluate child on minibatch ────────────────────
         tracing::info!(
-            "GEPA iteration {iteration}: evaluating child variant '{}' on minibatch",
+            "GEPA iteration {iteration}: evaluating child variant `{}` on minibatch",
             mutation.child_name
         );
 
@@ -383,13 +383,13 @@ async fn execute_gepa(
         };
 
         tracing::debug!(
-            "GEPA iteration {iteration}: child '{}' minibatch evaluation stats: {:#?}",
+            "GEPA iteration {iteration}: child `{}` minibatch evaluation stats: {:#?}",
             mutation.child_name,
             child_eval.stats
         );
 
         tracing::info!(
-            "GEPA iteration {iteration}: child variant '{}' minibatch evaluation complete",
+            "GEPA iteration {iteration}: child variant `{}` minibatch evaluation complete",
             mutation.child_name
         );
 
@@ -404,7 +404,7 @@ async fn execute_gepa(
 
         // ── Step: evaluate child on validation set ───────────────
         tracing::info!(
-            "GEPA iteration {iteration}: evaluating child variant '{}' on validation set",
+            "GEPA iteration {iteration}: evaluating child variant `{}` on validation set",
             mutation.child_name
         );
 
@@ -425,12 +425,12 @@ async fn execute_gepa(
 
         if let Some(val_eval) = child_val_eval {
             tracing::debug!(
-                "GEPA iteration {iteration}: child '{}' validation evaluation stats: {:#?}",
+                "GEPA iteration {iteration}: child `{}` validation evaluation stats: {:#?}",
                 mutation.child_name,
                 val_eval.stats
             );
             tracing::info!(
-                "GEPA iteration {iteration}: child variant '{}' validation scores collected ({} datapoints)",
+                "GEPA iteration {iteration}: child variant `{}` validation scores collected ({} datapoints)",
                 mutation.child_name,
                 val_eval.scores.len()
             );
@@ -458,7 +458,7 @@ async fn execute_gepa(
             }
         } else {
             tracing::warn!(
-                "GEPA iteration {iteration}: validation evaluation returned no results for child '{}'",
+                "GEPA iteration {iteration}: validation evaluation returned no results for child `{}`",
                 mutation.child_name
             );
         }
@@ -877,11 +877,14 @@ async fn eval_analyze_mutate_step(
         Ok(a) => a,
         Err(e) => {
             tracing::warn!(
-                "GEPA iteration {}: analysis failed for parent `{}`: {e}. Proceeding with empty analyses.",
+                "GEPA iteration {}: analysis failed for parent `{}`: {e}",
                 params.iteration,
                 params.variant_name,
             );
-            Vec::new()
+            return Ok(Some(EvalAnalyzeMutateResult {
+                parent_eval,
+                mutation: None,
+            }));
         }
     };
 
@@ -986,7 +989,7 @@ async fn durable_analyze_inferences(
     let max_concurrency = gepa_config.max_concurrency as usize;
 
     tracing::info!(
-        "Analyzing {} inferences using model '{}' with max concurrency {}",
+        "Analyzing {} inferences using model `{}` with max concurrency {}",
         evaluation_infos.len(),
         gepa_config.analysis_model,
         max_concurrency
