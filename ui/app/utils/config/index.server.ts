@@ -188,15 +188,11 @@ export async function getAllFunctionConfigs(config?: UiConfig) {
  * This converts hex to decimal so the equality check and endpoint call work.
  */
 function normalizeHashToDecimal(hash: string): string {
-  // If it contains any a-f characters, it's hex — convert to decimal
-  if (/[a-f]/i.test(hash)) {
-    try {
-      return BigInt("0x" + hash).toString();
-    } catch {
-      return hash;
-    }
+  try {
+    return BigInt("0x" + hash).toString();
+  } catch {
+    return hash;
   }
-  return hash;
 }
 
 /**
@@ -224,7 +220,7 @@ export async function getConfigFromRequest(
     throw redirect(url.pathname + url.search);
   }
 
-  return getConfigForSnapshot(normalizedHash);
+  return getConfigForSnapshot(snapshotHash);
 }
 
 // ============================================================================

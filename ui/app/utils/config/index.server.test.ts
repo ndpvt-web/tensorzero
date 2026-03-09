@@ -4,11 +4,13 @@ import type { UiConfig, StatusResponse } from "~/types/tensorzero";
 // Mock the TensorZero client
 const mockStatus = vi.fn<() => Promise<StatusResponse>>();
 const mockGetUiConfig = vi.fn<() => Promise<UiConfig>>();
+const mockGetUiConfigByHash = vi.fn<(hash: string) => Promise<UiConfig>>();
 
 vi.mock("~/utils/get-tensorzero-client.server", () => ({
   getTensorZeroClient: vi.fn(() => ({
     status: mockStatus,
     getUiConfig: mockGetUiConfig,
+    getUiConfigByHash: mockGetUiConfigByHash,
   })),
 }));
 
@@ -32,6 +34,7 @@ vi.mock("../logger", () => ({
 // Import after mocks are set up
 import {
   getConfig,
+  getConfigForSnapshot,
   _resetForTesting,
   _checkConfigHashForTesting,
   _getConfigCacheForTesting,
@@ -188,6 +191,20 @@ describe("config cache and hash polling", () => {
       const config2 = await getConfig();
       expect(config2.config_hash).toBe("hash_v2");
       expect(mockGetUiConfig).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe("snapshot hash normalization", () => {
+    test("should convert all-digit ClickHouse hex hash to decimal", async () => {
+      mockGetUiConfig.mockResolvedValueOnce(createMockConfig("1"));
+      const snapshotConfig = createMockConfig("2");
+      mockGetUiConfigByHash.mockResolvedValueOnce(snapshotConfig);
+
+      await getConfigForSnapshot("9081723908");
+
+      expect(mockGetUiConfigByHash).toHaveBeenCalledWith(
+        BigInt("0x9081723908").toString(),
+      );
     });
   });
 });
